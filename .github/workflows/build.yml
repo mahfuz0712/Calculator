@@ -23,10 +23,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      BUILD_TYPE: \${{ inputs.build_type || 'debug' }}
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     outputs:
-      publish: \${{ steps.release.outputs.publish }}
-      version: \${{ steps.meta.outputs.version }}
+      publish: ${{ steps.release.outputs.publish }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +34,7 @@ jobs:
         id: meta
         run: |
           jq -e '(.name | type == "string" and length > 0)
-            and (.version | type == "string" and test("^[0-9]{1,3}\\.[0-9]{1,2}\\.[0-9]{1,2}$"))' metadata.json > /dev/null \\
+            and (.version | type == "string" and test("^[0-9]{1,3}\.[0-9]{1,2}\.[0-9]{1,2}$"))' metadata.json > /dev/null \
             || { echo "::error::metadata.json needs a name and a MAJOR.MINOR.PATCH version"; exit 1; }
           echo "version=$(jq -r .version metadata.json)" >> "$GITHUB_OUTPUT"
           echo "slug=$(jq -r '.name | ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-|-$"; "")' metadata.json)" >> "$GITHUB_OUTPUT"
@@ -44,7 +44,7 @@ jobs:
         id: release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          VERSION: \${{ steps.meta.outputs.version }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           status=0
           git ls-remote --exit-code --tags origin "refs/tags/$VERSION" > /dev/null || status=$?
@@ -78,11 +78,11 @@ jobs:
       - name: Prepare release signing
         if: env.BUILD_TYPE != 'debug'
         env:
-          KEYSTORE_BASE64: \${{ secrets.CALCULATOR_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: \${{ secrets.CALCULATOR_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: \${{ secrets.CALCULATOR_KEY_ALIAS }}
-          KEY_PASSWORD: \${{ secrets.CALCULATOR_KEY_PASSWORD }}
-          ALLOW_UNSIGNED: \${{ inputs.allow_unsigned }}
+          KEYSTORE_BASE64: ${{ secrets.CALCULATOR_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CALCULATOR_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CALCULATOR_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CALCULATOR_KEY_PASSWORD }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/calculator-release.jks"
@@ -113,7 +113,7 @@ jobs:
         if: env.BUILD_TYPE != 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: calculator-\${{ steps.meta.outputs.version }}-debug
+          name: calculator-${{ steps.meta.outputs.version }}-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -121,7 +121,7 @@ jobs:
         if: env.BUILD_TYPE != 'debug'
         uses: actions/upload-artifact@v4
         with:
-          name: calculator-\${{ steps.meta.outputs.version }}-\${{ env.RELEASE_SUFFIX }}
+          name: calculator-${{ steps.meta.outputs.version }}-${{ env.RELEASE_SUFFIX }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -131,17 +131,17 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    concurrency: release-\${{ needs.build.outputs.version }}
+    concurrency: release-${{ needs.build.outputs.version }}
     env:
-      VERSION: \${{ needs.build.outputs.version }}
+      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: calculator-\${{ needs.build.outputs.version }}-release
+          pattern: calculator-${{ needs.build.outputs.version }}-release
           merge-multiple: true
 
       - name: Derive release asset name
@@ -156,10 +156,10 @@ jobs:
 
       - name: Tag and publish GitHub Release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" "\${{ steps.asset.outputs.filename }}" \\
-            --repo "$GITHUB_REPOSITORY" \\
-            --target "$GITHUB_SHA" \\
-            --title "Calculator $VERSION" \\
+          gh release create "$VERSION" "${{ steps.asset.outputs.filename }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Calculator $VERSION" \
             --generate-notes
