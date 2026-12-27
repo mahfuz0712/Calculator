@@ -34,7 +34,7 @@ jobs:
         id: meta
         run: |
           jq -e '(.name | type == "string" and length > 0)
-            and (.version | type == "string" and test("^[0-9]{1,3}\.[0-9]{1,2}\.[0-9]{1,2}$"))' metadata.json > /dev/null \
+            and (.version | type == "string" and test("^[0-9]{1,3}[.][0-9]{1,2}[.][0-9]{1,2}$"))' metadata.json > /dev/null \
             || { echo "::error::metadata.json needs a name and a MAJOR.MINOR.PATCH version"; exit 1; }
           echo "version=$(jq -r .version metadata.json)" >> "$GITHUB_OUTPUT"
           echo "slug=$(jq -r '.name | ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-|-$"; "")' metadata.json)" >> "$GITHUB_OUTPUT"
