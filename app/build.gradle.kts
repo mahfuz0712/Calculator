@@ -1,10 +1,23 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-// Bump ONLY this when you release (tag the GitHub release with the same number, e.g. v1.0.1)
-val appVersionName = "1.0.1"
+// metadata.json is the single source of truth for the app version.
+val metadata = JsonSlurper().parse(rootProject.file("metadata.json")) as Map<*, *>
+val appVersionName = metadata["version"] as? String
+    ?: error("metadata.json must contain a string version")
+val versionParts = appVersionName.split(".")
+require(versionParts.size == 3 && versionParts.all { it.matches(Regex("\\d+")) }) {
+    "metadata.json version must use MAJOR.MINOR.PATCH"
+}
+val appVersionCode = versionParts[0].toInt() * 10000 +
+    versionParts[1].toInt() * 100 + versionParts[2].toInt()
+
+fun env(name: String): String? =
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.mahfuz0712.calculator"
@@ -15,18 +28,17 @@ android {
         minSdk = 26
         targetSdk = 34
         versionName = appVersionName
-        versionCode = appVersionName.split(".").let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
+        versionCode = appVersionCode
     }
 
-    // Same debug key on every CI build, so a new APK installs over the old one as an update
-    val ks = file("debug.keystore")
-    if (ks.exists()) {
-        signingConfigs {
-            getByName("debug") {
-                storeFile = ks
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+    val releaseStore = env("CALCULATOR_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = env("CALCULATOR_KEYSTORE_PASSWORD")
+                keyAlias = env("CALCULATOR_KEY_ALIAS")
+                keyPassword = env("CALCULATOR_KEY_PASSWORD")
             }
         }
     }
@@ -34,6 +46,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // If no release keystore is supplied for an explicitly allowed unsigned build,
+            // Gradle creates an unsigned APK. Normal automated releases require signing.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
